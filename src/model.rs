@@ -222,6 +222,7 @@ impl AppDrawerStyle {
         match self {
             Self::Tvos => "appDrawerTvos",
             Self::Minimal => "appDrawerMinimal",
+            Self::SoloDock => "appDrawerSoloDock",
         }
     }
 }

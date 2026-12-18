@@ -4551,7 +4551,7 @@ impl State {
                     }
                     Some(Subpage::AppDrawerStyle) => {
                         self.preferences.app_drawer_style =
-                            crate::model::AppDrawerStyle::ALL[index.min(1)];
+                            crate::model::AppDrawerStyle::ALL[index.min(2)];
                     }
                     Some(Subpage::AppSorting) => {
                         self.preferences.app_sorting = crate::model::AppSorting::ALL[index.min(1)];
