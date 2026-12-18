@@ -766,7 +766,11 @@ impl State {
         self.buttons.model = None;
         self.weather.cancel_search();
         self.page = match index {
-            1 => Page::Apps,
+            1 if self.preferences.app_drawer_style
+                != crate::model::AppDrawerStyle::SoloDock =>
+            {
+                Page::Apps
+            }
             2 => Page::Settings,
             _ => Page::Home,
         };
