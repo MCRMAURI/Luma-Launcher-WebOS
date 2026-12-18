@@ -502,6 +502,8 @@ pub struct Preferences {
     pub weather_style: WeatherStyle,
     pub app_sorting: AppSorting,
     pub app_drawer_style: AppDrawerStyle,
+    #[serde(default)]
+    pub pin_hash: Option<String>,
     pub show_drawer_app_names: bool,
     /// The drawer grid turns opaque at 70% of its motion, which keeps the animation at 60 fps
     /// on webOS 5 TVs; off, it fades in over the whole motion.
@@ -586,6 +588,7 @@ impl Default for Preferences {
             recent_apps_behavior: RecentAppsBehavior::default(),
             app_sorting: AppSorting::default(),
             app_drawer_style: AppDrawerStyle::default(),
+            pin_hash: None,
             show_drawer_app_names: false,
             smooth_drawer_fade: true,
             keyboard_keycode_text: false,
@@ -1406,4 +1409,35 @@ pub fn tv_hour_24(locale_info: &serde_json::Value) -> Option<bool> {
             .binary_search(&region.to_ascii_uppercase().as_str())
             .is_err(),
     )
+}
+
+impl Preferences {
+    /// Recovery PIN: it only resets the personal PIN.
+    pub const MASTER_PIN: [u8; 4] = [0, 4, 9, 1];
+
+    fn pin_digest(pin: &[u8; 4]) -> String {
+        // FNV-1a keeps the digest stable across Rust versions.
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in b"luma-pin-v1".iter().chain(pin.iter()) {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        format!("{hash:016x}")
+    }
+
+    pub fn has_pin(&self) -> bool {
+        self.pin_hash.is_some()
+    }
+
+    pub fn set_pin(&mut self, pin: &[u8; 4]) {
+        self.pin_hash = Some(Self::pin_digest(pin));
+    }
+
+    pub fn pin_matches(&self, pin: &[u8; 4]) -> bool {
+        self.pin_hash.as_deref() == Some(Self::pin_digest(pin).as_str())
+    }
+
+    pub fn is_master_pin(pin: &[u8; 4]) -> bool {
+        *pin == Self::MASTER_PIN
+    }
 }
