@@ -818,6 +818,7 @@ impl State {
             crate::model::AppDrawerStyle::Tvos => 844.,
             // Leave 48 logical pixels below the glass, including its 24px card padding.
             crate::model::AppDrawerStyle::Minimal => 853.6,
+            crate::model::AppDrawerStyle::SoloDock => 853.6,
         };
         home_y - (home_y - 164.8) * self.drawer_progress()
     }
@@ -4371,10 +4372,12 @@ impl State {
                     }
                     15 => {
                         self.subpage = Some(Subpage::AppDrawerStyle);
-                        self.focus = Target::Choice(usize::from(
-                            self.preferences.app_drawer_style
-                                == crate::model::AppDrawerStyle::Minimal,
-                        ));
+                        self.focus = Target::Choice(
+                            crate::model::AppDrawerStyle::ALL
+                                .iter()
+                                .position(|s| *s == self.preferences.app_drawer_style)
+                                .unwrap_or(0),
+                        );
                         self.scroll = 0.;
                         self.panel_started = (!self.preferences.reduced_motion).then(Instant::now);
                         return vec![];
