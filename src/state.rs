@@ -202,6 +202,12 @@ pub struct Control {
     pub scrollable: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PinThen {
+    Settings,
+    Options,
+}
+
 #[derive(Clone, Debug)]
 pub enum Overlay {
     UpdateConfirmation { version: String },
@@ -222,7 +228,7 @@ pub enum Overlay {
     BackgroundDelete { id: String, restore: Target },
     WidgetOptions { cell: usize },
     WidgetCatalog { cell: usize, restore: Target },
-    Pin { digits: [u8; 4], cursor: usize, restore: Target },
+    Pin { digits: [u8; 4], cursor: usize, restore: Target, then: PinThen },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -1979,10 +1985,9 @@ impl State {
         self.preferences.language.is_rtl()
     }
 
-    #[allow(dead_code)]
-    pub fn open_pin_prompt(&mut self) {
+    pub fn open_pin_prompt(&mut self, then: PinThen) {
         let restore = self.focus.clone();
-        self.overlay = Some(Overlay::Pin { digits: [0; 4], cursor: 0, restore });
+        self.overlay = Some(Overlay::Pin { digits: [0; 4], cursor: 0, restore, then });
         self.focus = Target::CancelDelete;
         self.animate_panel();
         self.dirty = true;
@@ -1992,22 +1997,29 @@ impl State {
         self.dirty = true;
         self.pointer = false;
         let mut entered = None;
-        if let Some(Overlay::Pin { digits, cursor, restore }) = &mut self.overlay {
+        if let Some(Overlay::Pin { digits, cursor, restore, then }) = &mut self.overlay {
             match direction {
                 Direction::Up => digits[*cursor] = (digits[*cursor] + 1) % 10,
                 Direction::Down => digits[*cursor] = (digits[*cursor] + 9) % 10,
                 Direction::Left => *cursor = cursor.saturating_sub(1),
                 Direction::Right => *cursor = (*cursor + 1).min(3),
             }
-            entered = Some((*digits, restore.clone()));
+            entered = Some((*digits, restore.clone(), *then));
         }
-        if let Some((pin, restore)) = entered
+        if let Some((pin, restore, then)) = entered
             && self.preferences.pin_matches(&pin)
         {
             self.overlay = None;
             self.panel_started = None;
             self.focus = restore;
             self.pressed = None;
+            match then {
+                PinThen::Settings => {
+                    self.overlay = Some(Overlay::Settings);
+                    self.focus = Target::LumaSettings;
+                }
+                PinThen::Options => self.options_unlocked(),
+            }
         }
         vec![]
     }
@@ -2912,6 +2924,16 @@ impl State {
     }
 
     pub fn options(&mut self) {
+        if self.preferences.has_pin()
+            && matches!(self.focus, Target::App(_) | Target::DockApp(_) | Target::Tile(_))
+        {
+            self.open_pin_prompt(PinThen::Options);
+            return;
+        }
+        self.options_unlocked();
+    }
+
+    fn options_unlocked(&mut self) {
         if self.overlay.is_some() || self.moving.is_some() {
             return;
         }
@@ -3896,6 +3918,9 @@ impl State {
                     .iter()
                     .find(|input| self.preferences.input_visible(input))
                     .map_or(Target::InputsMenu, |input| Target::Input(input.id.clone()));
+            }
+            Target::SettingsMenu if self.preferences.has_pin() => {
+                self.open_pin_prompt(PinThen::Settings);
             }
             Target::SettingsMenu => {
                 self.overlay = Some(Overlay::Settings);
