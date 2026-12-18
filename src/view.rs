@@ -835,7 +835,8 @@ fn scene_ltr(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
         | Overlay::WallpaperUpload
         | Overlay::TileEditor
         | Overlay::WebAccessPair
-        | Overlay::GuestWifi { .. }),
+        | Overlay::GuestWifi { .. }
+        | Overlay::Pin { .. }),
     ) = &state.overlay
     {
         let anchor = match overlay {
@@ -882,6 +883,7 @@ fn scene_ltr(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
             Overlay::Delete { id, .. } | Overlay::BackgroundDelete { id, .. } => {
                 delete_confirmation(&mut out, state, assets, id)
             }
+            Overlay::Pin { digits, cursor, .. } => pin_prompt(&mut out, state, assets, digits, *cursor),
             Overlay::Keyboard => keyboard(&mut out, state, assets),
             Overlay::WallpaperUpload => wallpaper_upload(&mut out, state, assets),
             Overlay::TileEditor => tile_editor(&mut out, state, assets),
@@ -6402,5 +6404,36 @@ mod tests {
                 );
             }
         }
+    }
+}
+
+fn pin_prompt(out: &mut Scene, _state: &State, _assets: &Assets, digits: &[u8; 4], cursor: usize) {
+    let panel = Rect::new(680., 340., 560., 300.);
+    out.modal = Some(panel);
+    out.shadow(panel, 28., 100., 24., 0.47);
+    out.modal_surface(panel, 28.);
+    out.border(panel, 28., 1., c(0xffffff, 0.12));
+    let title_style = text(20.8, 600, -0.02);
+    let title_height = title_style.size * title_style.line_height;
+    out.text(
+        "PIN",
+        Rect::new(panel.x + 36., panel.y + 40., panel.w - 72., title_height),
+        title_style,
+        c(0xf5f5f5, 0.75),
+        true,
+    );
+    let digit_style = text(56., 600, -0.02);
+    let digit_height = digit_style.size * digit_style.line_height;
+    for (index, digit) in digits.iter().enumerate() {
+        let rect = Rect::new(panel.x + 52. + index as f32 * 120., panel.y + 112., 96., 128.);
+        let focused = index == cursor;
+        out.shape(rect, 18., c(0xffffff, if focused { 0.96 } else { 0.10 }));
+        out.text(
+            &digit.to_string(),
+            Rect::new(rect.x, rect.y + (rect.h - digit_height) / 2., rect.w, digit_height),
+            digit_style,
+            if focused { c(0x242424, 1.) } else { WHITE },
+            true,
+        );
     }
 }

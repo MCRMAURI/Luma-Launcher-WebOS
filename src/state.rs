@@ -222,6 +222,7 @@ pub enum Overlay {
     BackgroundDelete { id: String, restore: Target },
     WidgetOptions { cell: usize },
     WidgetCatalog { cell: usize, restore: Target },
+    Pin { digits: [u8; 4], cursor: usize, restore: Target },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -1978,7 +1979,43 @@ impl State {
         self.preferences.language.is_rtl()
     }
 
+    #[allow(dead_code)]
+    pub fn open_pin_prompt(&mut self) {
+        let restore = self.focus.clone();
+        self.overlay = Some(Overlay::Pin { digits: [0; 4], cursor: 0, restore });
+        self.focus = Target::CancelDelete;
+        self.animate_panel();
+        self.dirty = true;
+    }
+
+    fn pin_direction(&mut self, direction: Direction) -> Vec<Effect> {
+        self.dirty = true;
+        self.pointer = false;
+        let mut entered = None;
+        if let Some(Overlay::Pin { digits, cursor, restore }) = &mut self.overlay {
+            match direction {
+                Direction::Up => digits[*cursor] = (digits[*cursor] + 1) % 10,
+                Direction::Down => digits[*cursor] = (digits[*cursor] + 9) % 10,
+                Direction::Left => *cursor = cursor.saturating_sub(1),
+                Direction::Right => *cursor = (*cursor + 1).min(3),
+            }
+            entered = Some((*digits, restore.clone()));
+        }
+        if let Some((pin, restore)) = entered
+            && self.preferences.pin_matches(&pin)
+        {
+            self.overlay = None;
+            self.panel_started = None;
+            self.focus = restore;
+            self.pressed = None;
+        }
+        vec![]
+    }
+
     pub fn direction(&mut self, direction: Direction, controls: &[Control]) -> Vec<Effect> {
+        if matches!(self.overlay, Some(Overlay::Pin { .. })) {
+            return self.pin_direction(direction);
+        }
         if self.hardware_editing() {
             use sdl2::keyboard::{Keycode, Mod};
             match direction {
@@ -3825,6 +3862,9 @@ impl State {
     }
 
     pub fn activate(&mut self) -> Vec<Effect> {
+        if matches!(self.overlay, Some(Overlay::Pin { .. })) {
+            return vec![];
+        }
         if self.recents_open() {
             use crate::recents::Command;
             return match self.focus.clone() {
@@ -4812,6 +4852,11 @@ impl State {
         }
         if let Some(overlay) = self.overlay.take() {
             self.panel_started = None;
+            if let Overlay::Pin { restore, .. } = overlay {
+                self.focus = restore;
+                self.pressed = None;
+                return vec![];
+            }
             if let Overlay::MapperReset { index } = overlay {
                 self.focus = Target::Choice(index);
                 self.pressed = None;
