@@ -548,7 +548,7 @@ fn script(
             vec![]
         }
         "settings" => {
-            state.open(2);
+            state.open_settings_checked();
             vec![]
         }
         "up" => state.direction(Direction::Up, controls),

@@ -1989,6 +1989,14 @@ impl State {
         self.preferences.language.is_rtl()
     }
 
+    pub fn open_settings_checked(&mut self) {
+        if self.preferences.has_pin() && self.page != Page::Settings {
+            self.open_pin_prompt(PinThen::Settings);
+        } else {
+            self.open(2);
+        }
+    }
+
     pub fn open_pin_prompt(&mut self, then: PinThen) {
         let restore = self.focus.clone();
         self.overlay = Some(Overlay::Pin { digits: [0; 4], cursor: 0, restore, then });
@@ -2951,6 +2959,7 @@ impl State {
 
     pub fn options(&mut self) {
         if self.preferences.has_pin()
+            && self.page != Page::Settings
             && matches!(self.focus, Target::App(_) | Target::DockApp(_) | Target::Tile(_))
         {
             self.open_pin_prompt(PinThen::Options);
@@ -3960,6 +3969,16 @@ impl State {
                     .iter()
                     .find(|input| self.preferences.input_visible(input))
                     .map_or(Target::InputsMenu, |input| Target::Input(input.id.clone()));
+            }
+            Target::WeatherConfigure
+            | Target::ConfigureWidget(_)
+            | Target::PairingShortcut
+            | Target::GuestWifiSettings
+                if self.preferences.has_pin()
+                    && self.page != Page::Settings
+                    && !matches!(self.overlay, Some(Overlay::Settings)) =>
+            {
+                self.open_pin_prompt(PinThen::Settings);
             }
             Target::SettingsMenu if self.preferences.has_pin() => {
                 self.open_pin_prompt(PinThen::Settings);
