@@ -209,6 +209,7 @@ pub enum PinThen {
     Options,
     Change,
     Create,
+    Move,
 }
 
 #[derive(Clone, Debug)]
@@ -2037,6 +2038,13 @@ impl State {
                 PinThen::Options => self.options_unlocked(),
                 PinThen::Change => self.open_pin_prompt(PinThen::Create),
                 PinThen::Create => {}
+                PinThen::Move => {
+                    if let Target::App(id) = self.focus.clone() {
+                        self.moving = Some(id);
+                        self.notice = None;
+                        self.dirty = true;
+                    }
+                }
             }
         }
         vec![]
@@ -3168,9 +3176,14 @@ impl State {
                     .favorites(&self.inventory.apps)
                     .contains(id)
             {
-                self.moving = Some(id.clone());
-                self.notice = None;
-                self.dirty = true;
+                let id = id.clone();
+                if self.preferences.has_pin() {
+                    self.open_pin_prompt(PinThen::Move);
+                } else {
+                    self.moving = Some(id);
+                    self.notice = None;
+                    self.dirty = true;
+                }
             }
         } else {
             self.options();
