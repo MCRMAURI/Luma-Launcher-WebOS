@@ -28,6 +28,7 @@ mod luna;
 mod markets;
 mod model;
 mod platform;
+mod apps_cache;
 mod preload;
 mod raster;
 mod recents;
@@ -1192,8 +1193,12 @@ fn run() -> Result<(), String> {
         app_artwork::set_disk_cache(directory.join("icon-cache"));
         renderer::set_program_cache(directory.join("shader-cache"));
         preload::set_image_cache(directory.join("image-cache"));
+        apps_cache::set_path(directory.join("apps-cache.json"));
     }
     let mut state = State::new(initial_preferences);
+    if webos && let Some(apps) = apps_cache::read() {
+        state.inventory.apps = apps;
+    }
     let keyboard_devices = keyboard_devices::Devices::new(webos);
     if let Some(version) = &options.test_update_version {
         eprintln!(
