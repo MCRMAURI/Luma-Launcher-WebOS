@@ -344,7 +344,7 @@ pub enum HomeWidget {
     ExtraWeather(u8),
     ExtraCrypto(u8),
     ExtraStocks(u8),
-    Lua(u8),
+    Lua(u32),
     Shortcut(u8),
 }
 
@@ -491,7 +491,7 @@ pub struct Preferences {
     )]
     pub shortcut_widgets: BTreeMap<u8, ShortcutPlacement>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub lua_widgets: std::collections::BTreeMap<u8, crate::widgets::Installed>,
+    pub lua_widgets: std::collections::BTreeMap<u32, crate::widgets::Installed>,
     pub extra_crypto: Vec<crate::markets::Settings>,
     pub extra_stocks: Vec<crate::markets::Settings>,
     pub extra_weather: Vec<WeatherWidgetSettings>,
@@ -1159,8 +1159,13 @@ impl Preferences {
         self.extra_crypto.truncate(HOME_GRID_CELLS);
         self.extra_stocks.truncate(HOME_GRID_CELLS);
         self.extra_weather.truncate(HOME_GRID_CELLS);
-        self.lua_widgets
-            .retain(|i, s| *i < crate::widgets::LIMIT && s.valid());
+        self.lua_widgets.retain(|_, s| s.valid());
+        for widget in self.lua_widgets.values_mut() {
+            let m = &mut widget.manifest;
+            if m.sizes.is_empty() {
+                m.sizes.push([m.width, m.height]);
+            }
+        }
         for config in &mut self.extra_crypto {
             config.sanitize(HomeWidget::Crypto);
         }

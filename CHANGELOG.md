@@ -1,5 +1,23 @@
 # lg-luma
 
+## 3.24.0
+
+### Minor Changes
+
+- 0cf3c84: Let Lua widgets offer multiple sizes and settings on the TV and paired devices. Add opt-in weather forecasts, grids, layered layouts, images, badges, dividers, line charts and the complete UI icon set.
+
+## 3.23.0
+
+### Minor Changes
+
+- be98dbb: Install more than four custom Lua widgets with a shared 1 MiB storage budget.
+- ca69ba0: Customize copies of built-in widgets from a paired device, use hex colors and combine native data with named JSON feeds, language and date helpers.
+
+### Patch Changes
+
+- 664b9f9: Register Luma with webOS before loading widgets and graphics to reduce the risk of Home Chooser falling back to LG Home when the last app closes.
+- 7d289a0: Manage webhooks through Invoke Endpoint instead of a separate Shortcuts menu. Match the widths of Rotation and Gradient, flatten the paired-device switches and center the delete icon on uploaded backgrounds.
+
 ## 3.22.0
 
 ### Minor Changes

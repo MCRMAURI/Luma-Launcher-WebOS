@@ -389,7 +389,6 @@ function widgetHarness() {
 test('Lua editor previews sample data without saving it or executing browser code', async () => {
   const { context } = widgetHarness();
   vm.runInContext(between('let luaDraft;', '// Below the grid:'), context);
-  context.state.luaLimit = 4;
   const requests = [];
   context.call = async (route, body) => {
     requests.push({ route, ...structuredClone(body) });
@@ -416,10 +415,9 @@ test('Lua editor previews sample data without saving it or executing browser cod
   assert.equal(editor()[0].children[0].textContent, 'Test');
 });
 
-test('Lua export downloads source at the slot limit and import opens a clean draft', async () => {
+test('Lua export downloads source and import opens a clean draft with four widgets installed', async () => {
   const { context } = widgetHarness();
   vm.runInContext(between('let luaDraft;', '// Below the grid:'), context);
-  context.state.luaLimit = 1;
   context.state.widgets[1].present = true;
   context.state.widgets.push({
     widget: { lua: 0 },
@@ -459,7 +457,12 @@ test('Lua export downloads source at the slot limit and import opens a clean dra
   assert.deepEqual(requests[1], { action: 'export', revision: 'abcdefgh' });
   assert.equal(download, 'My-Clock.lua');
   assert.equal(await blob.text(), 'return {}');
-  context.state.luaLimit = 4;
+  for (let i = 1; i < 4; i++) {
+    context.state.widgets.push({
+      widget: { lua: i },
+      lua: { name: `Clock ${i}`, revision: `abcdefg${i}` },
+    });
+  }
   const file = editor()[0].children.find((node) => node.type === 'file');
   file.isConnected = true;
   file.files = [blob];
@@ -475,10 +478,81 @@ test('Lua export downloads source at the slot limit and import opens a clean dra
   });
 });
 
+test('Lua settings edit the selected footprint and typed values without dropping other settings', () => {
+  const { context } = widgetHarness();
+  vm.runInContext(
+    between('function switchControl(', 'function selectControl(') +
+      between('let luaDraft;', '// Below the grid:'),
+    context,
+  );
+  context.draft = {
+    source: { settings: '{"other":42}' },
+    manifest: {
+      sizes: [
+        [1, 1],
+        [2, 1],
+      ],
+      settings: [
+        { type: 'boolean', label: 'Rain', key: 'rain', default: true },
+        { type: 'number', label: 'Days', key: 'days', default: 3, min: 1, max: 4 },
+        { type: 'select', label: 'Mode', key: 'mode', default: 'A', options: ['A', 'B'] },
+      ],
+    },
+  };
+  const controls = vm.runInContext(
+    "const holder=create('div'); luaSettings(draft,holder,create('textarea')); holder.children",
+    context,
+  );
+  const [size, rain, days, mode] = controls;
+  const select = size.children[1].children[0];
+  select.value = '1';
+  select.listeners.change();
+  assert.deepEqual(context.draft.source.size, [2, 1]);
+  const toggle = rain.children[1].children[0];
+  toggle.checked = false;
+  toggle.listeners.change();
+  days.children[0].valueAsNumber = 2;
+  days.children[0].listeners.input();
+  const choice = mode.children[1].children[0];
+  choice.value = '"B"';
+  choice.listeners.change();
+  assert.deepEqual(JSON.parse(context.draft.source.settings), {
+    rain: false,
+    days: 2,
+    mode: 'B',
+    other: 42,
+  });
+});
+
+test('Customize saves a separate provider copy without targeting the original', async () => {
+  const { context } = widgetHarness();
+  vm.runInContext(between('let luaDraft;', '// Below the grid:'), context);
+  const requests = [];
+  context.call = async (_, body) => {
+    requests.push(structuredClone(body));
+    if (body.action === 'export') return { code: 'return {provider="weather"}' };
+    if (body.action === 'save') return { widgets: [] };
+    return {};
+  };
+  const editor = () => vm.runInContext('luaEditor()', context).children;
+  const [picker] = editor()[2].children;
+  picker.selectedIndex = 1;
+  await picker.listeners.change();
+  assert.deepEqual(requests, [{ action: 'export', widget: 'weather' }, { action: 'examples' }]);
+  const fields = editor();
+  const feeds = fields.at(-5).children[0];
+  feeds.value = '{"rain":{"url":"https://example.org/rain"}}';
+  feeds.listeners.input();
+  await fields.at(-1).children.at(-1).listeners.click();
+  assert.ok(!('replace' in requests.at(-1)));
+  assert.equal(requests.at(-1).previous, null);
+  assert.equal(requests.at(-1).source.code, 'return {provider="weather"}');
+  assert.equal(requests.at(-1).source.feeds.rain.url, 'https://example.org/rain');
+});
+
 test('skill installation command can be copied on HTTPS or selected on local HTTP', async () => {
   const { context } = widgetHarness();
   vm.runInContext(between('let luaDraft;', '// Below the grid:'), context);
-  context.state.luaLimit = 4;
   const [field, copy] = vm.runInContext('luaEditor()', context).children.at(-1)
     .children[1].children;
   let selected = false;
