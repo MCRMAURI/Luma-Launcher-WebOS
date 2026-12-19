@@ -13,6 +13,7 @@ pub const WIDGETS_SECTION: usize = 2;
 pub const SYSTEM_SECTION: usize = 3;
 /// Settings › Control Center › Device Pairing.
 pub const WEB_ACCESS_SETTING: usize = 17;
+pub const PIN_SETTING: usize = 40;
 pub const APPS_SECTION: usize = 4;
 pub const INPUTS_SECTION: usize = 5;
 pub const CONTROL_CENTER_SECTION: usize = 6;
@@ -206,6 +207,8 @@ pub struct Control {
 pub enum PinThen {
     Settings,
     Options,
+    Change,
+    Create,
 }
 
 #[derive(Clone, Debug)]
@@ -2006,9 +2009,22 @@ impl State {
             }
             entered = Some((*digits, restore.clone(), *then));
         }
-        if let Some((pin, restore, then)) = entered
-            && self.preferences.pin_matches(&pin)
-        {
+        let Some((pin, restore, then)) = entered else {
+            return vec![];
+        };
+        if then == PinThen::Create {
+            return vec![];
+        }
+        if crate::model::Preferences::is_master_pin(&pin) {
+            self.overlay = Some(Overlay::Pin {
+                digits: [0; 4],
+                cursor: 0,
+                restore,
+                then: PinThen::Create,
+            });
+            return vec![];
+        }
+        if self.preferences.pin_matches(&pin) {
             self.overlay = None;
             self.panel_started = None;
             self.focus = restore;
@@ -2019,6 +2035,8 @@ impl State {
                     self.focus = Target::LumaSettings;
                 }
                 PinThen::Options => self.options_unlocked(),
+                PinThen::Change => self.open_pin_prompt(PinThen::Create),
+                PinThen::Create => {}
             }
         }
         vec![]
@@ -3884,6 +3902,17 @@ impl State {
     }
 
     pub fn activate(&mut self) -> Vec<Effect> {
+        if let Some(Overlay::Pin { digits, restore, then: PinThen::Create, .. }) = &self.overlay {
+            let pin = *digits;
+            let restore = restore.clone();
+            self.preferences.set_pin(&pin);
+            self.overlay = None;
+            self.panel_started = None;
+            self.focus = restore;
+            self.pressed = None;
+            self.dirty = true;
+            return vec![Effect::Save];
+        }
         if matches!(self.overlay, Some(Overlay::Pin { .. })) {
             return vec![];
         }
@@ -4423,6 +4452,15 @@ impl State {
                         self.focus = Target::WebAccessPair;
                         self.scroll = 0.;
                         self.animate_panel();
+                        return vec![];
+                    }
+                    PIN_SETTING => {
+                        let then = if self.preferences.has_pin() {
+                            PinThen::Change
+                        } else {
+                            PinThen::Create
+                        };
+                        self.open_pin_prompt(then);
                         return vec![];
                     }
                     14 => {

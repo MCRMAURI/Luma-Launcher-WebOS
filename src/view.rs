@@ -3901,6 +3901,17 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets, now: Offset
                 ),
                 (13, "appDrawer", "grid", None, true),
                 (
+                    crate::state::PIN_SETTING,
+                    "pinSetting",
+                    "eye-off",
+                    Some(language.t(if state.preferences.has_pin() {
+                        "stateOn"
+                    } else {
+                        "stateOff"
+                    })),
+                    true,
+                ),
+                (
                     12,
                     "recentApps",
                     "clock",

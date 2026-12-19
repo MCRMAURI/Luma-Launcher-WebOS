@@ -3191,6 +3191,27 @@
     "bg": "Минималистичен",
     "he": "מינימלי"
   },
+  "pinSetting": {
+    "en": "PIN",
+    "de": "PIN",
+    "es": "PIN",
+    "zh": "PIN",
+    "zh-tw": "PIN",
+    "pt": "PIN",
+    "it": "PIN",
+    "ru": "PIN",
+    "uk": "PIN",
+    "pl": "PIN",
+    "fr": "PIN",
+    "vi": "PIN",
+    "nl": "PIN",
+    "sv": "PIN",
+    "cs": "PIN",
+    "ca": "PIN",
+    "hu": "PIN",
+    "bg": "PIN",
+    "he": "PIN"
+  },
   "appDrawerSoloDock": {
     "en": "Solo Dock",
     "de": "Solo Dock",
