@@ -2680,9 +2680,9 @@ impl State {
                         Subpage::TimeFormat
                         | Subpage::Temperature
                         | Subpage::TextRendering
-                        | Subpage::AppSorting
-                        | Subpage::AppDrawerStyle,
+                        | Subpage::AppSorting,
                     ) => 2,
+                    Some(Subpage::AppDrawerStyle) => crate::model::AppDrawerStyle::ALL.len(),
                     Some(Subpage::RecentApps) => crate::model::RecentAppsBehavior::ALL.len(),
                     Some(Subpage::WeatherIcons) => crate::model::WeatherIconStyle::ALL.len(),
                     Some(Subpage::InputIcons(_)) => crate::model::INPUT_ICONS.len() + 1,

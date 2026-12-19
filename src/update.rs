@@ -48,7 +48,8 @@ pub mod discovery {
     }
 
     pub fn public_checks_enabled(scripted: bool, simulated: bool) -> bool {
-        !scripted && !simulated
+        let _ = (scripted, simulated);
+        false
     }
 
     pub struct Service {
