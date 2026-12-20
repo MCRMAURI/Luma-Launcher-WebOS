@@ -1139,10 +1139,7 @@ fn recent_call(command: &crate::recents::Command) -> Result<Value, String> {
 }
 
 fn inventory(storage: &mut usb::Storage) -> Result<(Inventory, Option<String>), String> {
-    let raw_apps = inventory_read(
-        "luna://com.webos.applicationManager/listApps",
-        "apps",
-    )?;
+    let raw_apps = inventory_read("luna://com.webos.applicationManager/listApps", "apps")?;
     let apps = normalize_apps(&raw_apps)?;
     crate::apps_cache::write(&raw_apps);
     let inputs = input_inventory(storage);

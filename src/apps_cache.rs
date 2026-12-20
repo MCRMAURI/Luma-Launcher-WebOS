@@ -11,7 +11,9 @@ pub fn set_path(path: PathBuf) {
 
 pub fn write(raw: &Value) {
     let Some(path) = PATH.get() else { return };
-    let Ok(bytes) = serde_json::to_vec(raw) else { return };
+    let Ok(bytes) = serde_json::to_vec(raw) else {
+        return;
+    };
     let tmp = path.with_extension("tmp");
     if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, path).is_err() {
         let _ = std::fs::remove_file(&tmp);

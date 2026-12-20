@@ -6,6 +6,7 @@ mod button_mapper;
 #[cfg_attr(not(target_arch = "arm"), allow(dead_code))]
 #[path = "app-subscription.rs"]
 mod app_subscription;
+mod apps_cache;
 mod branding;
 mod bundle;
 mod companion;
@@ -28,7 +29,6 @@ mod luna;
 mod markets;
 mod model;
 mod platform;
-mod apps_cache;
 mod preload;
 mod raster;
 mod recents;

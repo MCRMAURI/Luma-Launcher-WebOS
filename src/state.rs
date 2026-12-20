@@ -838,9 +838,7 @@ impl State {
         self.buttons.leave();
         self.weather.cancel_search();
         self.page = match index {
-            1 if self.preferences.app_drawer_style
-                != crate::model::AppDrawerStyle::SoloDock =>
-            {
+            1 if self.preferences.app_drawer_style != crate::model::AppDrawerStyle::SoloDock => {
                 Page::Apps
             }
             2 => Page::Settings,
@@ -2140,7 +2138,12 @@ impl State {
 
     pub fn open_pin_prompt(&mut self, then: PinThen) {
         let restore = self.focus.clone();
-        self.overlay = Some(Overlay::Pin { digits: [0; 4], cursor: 0, restore, then });
+        self.overlay = Some(Overlay::Pin {
+            digits: [0; 4],
+            cursor: 0,
+            restore,
+            then,
+        });
         self.focus = Target::CancelDelete;
         self.animate_panel();
         self.dirty = true;
@@ -2150,7 +2153,13 @@ impl State {
         self.dirty = true;
         self.pointer = false;
         let mut entered = None;
-        if let Some(Overlay::Pin { digits, cursor, restore, then }) = &mut self.overlay {
+        if let Some(Overlay::Pin {
+            digits,
+            cursor,
+            restore,
+            then,
+        }) = &mut self.overlay
+        {
             match direction {
                 Direction::Up => digits[*cursor] = (digits[*cursor] + 1) % 10,
                 Direction::Down => digits[*cursor] = (digits[*cursor] + 9) % 10,
@@ -3192,7 +3201,10 @@ impl State {
     pub fn options(&mut self) {
         if self.preferences.has_pin()
             && self.page != Page::Settings
-            && matches!(self.focus, Target::App(_) | Target::DockApp(_) | Target::Tile(_))
+            && matches!(
+                self.focus,
+                Target::App(_) | Target::DockApp(_) | Target::Tile(_)
+            )
         {
             self.open_pin_prompt(PinThen::Options);
             return;
@@ -4304,7 +4316,13 @@ impl State {
     }
 
     pub fn activate(&mut self) -> Vec<Effect> {
-        if let Some(Overlay::Pin { digits, restore, then: PinThen::Create, .. }) = &self.overlay {
+        if let Some(Overlay::Pin {
+            digits,
+            restore,
+            then: PinThen::Create,
+            ..
+        }) = &self.overlay
+        {
             let pin = *digits;
             let restore = restore.clone();
             self.preferences.set_pin(&pin);

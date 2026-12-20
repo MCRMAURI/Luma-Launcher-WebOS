@@ -883,7 +883,9 @@ fn scene_ltr(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
             Overlay::Delete { id, .. } | Overlay::BackgroundDelete { id, .. } => {
                 delete_confirmation(&mut out, state, assets, id)
             }
-            Overlay::Pin { digits, cursor, .. } => pin_prompt(&mut out, state, assets, digits, *cursor),
+            Overlay::Pin { digits, cursor, .. } => {
+                pin_prompt(&mut out, state, assets, digits, *cursor)
+            }
             Overlay::Keyboard => keyboard(&mut out, state, assets),
             Overlay::WallpaperUpload => wallpaper_upload(&mut out, state, assets),
             Overlay::TileEditor => tile_editor(&mut out, state, assets),
@@ -5857,12 +5859,22 @@ fn pin_prompt(out: &mut Scene, _state: &State, _assets: &Assets, digits: &[u8; 4
     let digit_style = text(56., 600, -0.02);
     let digit_height = digit_style.size * digit_style.line_height;
     for (index, digit) in digits.iter().enumerate() {
-        let rect = Rect::new(panel.x + 52. + index as f32 * 120., panel.y + 112., 96., 128.);
+        let rect = Rect::new(
+            panel.x + 52. + index as f32 * 120.,
+            panel.y + 112.,
+            96.,
+            128.,
+        );
         let focused = index == cursor;
         out.shape(rect, 18., c(0xffffff, if focused { 0.96 } else { 0.10 }));
         out.text(
             &digit.to_string(),
-            Rect::new(rect.x, rect.y + (rect.h - digit_height) / 2., rect.w, digit_height),
+            Rect::new(
+                rect.x,
+                rect.y + (rect.h - digit_height) / 2.,
+                rect.w,
+                digit_height,
+            ),
             digit_style,
             if focused { c(0x242424, 1.) } else { WHITE },
             true,
