@@ -32,7 +32,7 @@ https://github.com/user-attachments/assets/b2abf2c3-0fca-4091-ab95-ce2d944cd687
 
 - Pin favorites, organize apps and switch between recent apps.
 - Arrange weather, stock and crypto widgets on Home.
-- Customize your Home screen with the [Lua Widget SDK](WIDGETS.md).
+- Build [Lua widgets](WIDGETS.md) with selectable sizes, settings, images and forecasts.
 - [Find stocks, funds and indices](#find-a-stock) by name or symbol.
 - Upload photos and rotate them as backgrounds.
 - [Remap buttons](#remap-buttons) on your remote to launch apps or run actions.
@@ -184,7 +184,7 @@ No custom repository needs to be added manually.
 On your computer, replace `TV_IP`:
 
 ```sh
-scp -O dist/com.ecklf.luma_3.22.0_arm.ipk root@TV_IP:/tmp/luma.ipk
+scp -O dist/com.ecklf.luma_3.24.0_arm.ipk root@TV_IP:/tmp/luma.ipk
 ssh root@TV_IP
 ```
 
@@ -338,9 +338,10 @@ request method (POST or GET) and icon, then save. On Home, highlight the 1×1
 widget and press **OK** to send the request once. To edit it, select the widget
 in the Settings grid and choose **Configure**.
 
-You can also use **Widgets → Shortcuts** on a paired device or scan the QR code
-under **Settings → Widgets → Shortcuts → Configure**. Removing a widget from Home
-keeps its configuration under **Shortcuts**. Old app-style shortcuts are not
+Use the same **Add widget → Invoke Endpoint** menu on a paired device, or select
+**Edit on phone or computer** in the TV's endpoint editor to scan a QR code.
+Removing a widget from Home keeps its configuration under **Invoke Endpoint**.
+Old app-style shortcuts are not
 imported. Recreate any you want to keep as Invoke Endpoint widgets.
 
 ### Remote button shortcut (experimental)
@@ -476,7 +477,8 @@ On a [paired phone or computer](#device-pairing-web-access), open **Widgets → 
 Choose the generated file, paste the sample JSON and select **Preview**. For a live feed,
 enter the URL under **JSON · GET**, then **Save**. Offline widgets need no URL.
 
-Use **Export .lua** to share a script or [customize a built-in widget](WIDGETS.md#customize-a-built-in-widget).
+Use **Export .lua** to share a script. Choose **Customize a copy** to
+[adapt a built-in widget](WIDGETS.md#customize-a-built-in-widget) as a separate Lua widget.
 
 ### Control Center and guest Wi-Fi
 
@@ -495,9 +497,11 @@ From the repository root, with Nix flakes enabled:
 nix develop
 pnpm install --frozen-lockfile
 pnpm sdk
-export WEBOS_NDK="$PWD/.build/toolchain/arm-webos-linux-gnueabi_sdk-buildroot"
 pnpm run package
 ```
+
+Run `pnpm sdk` once per checkout. The build finds it automatically, even if you installed it
+in the current Nix shell. Set `WEBOS_NDK` only to use a different SDK.
 
 The first native runtime preparation also downloads a
 checksum-pinned SDL-webOS library; both downloads are cached under `.build/`.
@@ -505,7 +509,7 @@ checksum-pinned SDL-webOS library; both downloads are cached under `.build/`.
 Output:
 
 ```text
-dist/com.ecklf.luma_3.22.0_arm.ipk
+dist/com.ecklf.luma_3.24.0_arm.ipk
 dist/sha256sums
 dist/repo.json
 dist/app-icon-large.png

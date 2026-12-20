@@ -1680,6 +1680,9 @@ fn edit_lua(
     #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
     enum Command {
         Examples,
+        Inspect {
+            code: String,
+        },
         Export {
             widget: Option<HomeWidget>,
             revision: Option<String>,
@@ -1743,19 +1746,34 @@ fn edit_lua(
                 "200 OK",
                 &serde_json::json!({
                     "clock": include_str!("../skills/luma-widget/examples/clock.lua"),
+                    "outlook": include_str!("../skills/luma-widget/examples/adaptive-weather.lua"),
+                    "icons": luma_widget_runtime::ICONS,
                     "forecast": include_str!("../skills/luma-widget/examples/forecast.lua"),
                     "watchlist": include_str!("../skills/luma-widget/examples/watchlist.lua"),
                     "sdk": include_str!("../examples/widgets/prompt.txt"),
                 }),
             );
         }
+        Command::Inspect { code } => {
+            let source = Source {
+                code,
+                ..Default::default()
+            };
+            return match source.inspect() {
+                Ok(manifest) => json(stream, "200 OK", &serde_json::json!(manifest)),
+                Err(error) => invalid(stream, &error),
+            };
+        }
         Command::Preview { source, sample } => {
             // Preview runs entirely on this paired HTTP worker, never contacts a feed.
             if sample.len() > 65536 {
                 return invalid(stream, "JSON > 64 KiB");
             }
-            let Ok(data) = serde_json::from_str(if sample.is_empty() { "null" } else { &sample })
-            else {
+            let Ok(data) = serde_json::from_str::<serde_json::Value>(if sample.is_empty() {
+                "null"
+            } else {
+                &sample
+            }) else {
                 return invalid(stream, "Invalid sample JSON");
             };
             let now = time::OffsetDateTime::now_local()
@@ -1774,7 +1792,18 @@ fn edit_lua(
             } else {
                 crate::widgets::Snapshot::defaults(&context.shared.lock().unwrap().settings)
             };
-            return match input.render(&source, now, (!sample.is_empty()).then_some(&data)) {
+            let (primary, feeds) = if source.feeds.is_empty() || sample.is_empty() {
+                (
+                    (!sample.is_empty()).then_some(&data),
+                    &serde_json::Value::Null,
+                )
+            } else {
+                let Some(feeds) = data.get("feeds").filter(|feeds| feeds.is_object()) else {
+                    return invalid(stream, r#"Expected {"feeds":{...},"data":...}"#);
+                };
+                (data.get("data"), feeds)
+            };
+            return match input.render_with_feeds(&source, now, primary, feeds) {
                 Ok((manifest, rows)) => json(
                     stream,
                     "200 OK",

@@ -883,7 +883,9 @@ fn scene_ltr(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
             Overlay::Delete { id, .. } | Overlay::BackgroundDelete { id, .. } => {
                 delete_confirmation(&mut out, state, assets, id)
             }
-            Overlay::Pin { digits, cursor, .. } => pin_prompt(&mut out, state, assets, digits, *cursor),
+            Overlay::Pin { digits, cursor, .. } => {
+                pin_prompt(&mut out, state, assets, digits, *cursor)
+            }
             Overlay::Keyboard => keyboard(&mut out, state, assets),
             Overlay::WallpaperUpload => wallpaper_upload(&mut out, state, assets),
             Overlay::TileEditor => tile_editor(&mut out, state, assets),
@@ -2029,7 +2031,6 @@ impl<'a> Row<'a> {
                 | Target::WallpaperCycle
                 | Target::WidgetAdd
                 | Target::WidgetReset
-                | Target::Widget(2)
         ) {
             24.2
         } else {
@@ -2112,7 +2113,6 @@ impl<'a> Row<'a> {
                 | Target::WallpaperGradient
                 | Target::WidgetAdd
                 | Target::WidgetReset
-                | Target::Widget(2)
         );
         out.control(self.target, self.rect, scrollable);
     }
@@ -2577,10 +2577,14 @@ fn settings_sidebar(out: &mut Scene, state: &State, assets: &Assets) {
                 _ => None,
             };
             let sub = match &state.subpage {
+                Some(Subpage::Lua(id)) => state
+                    .preferences
+                    .lua_widgets
+                    .get(id)
+                    .map_or(language.t("luaWidgets"), |w| w.manifest.name.as_str()),
                 Some(Subpage::Market(kind)) => language.t(kind.key()),
                 Some(Subpage::Greeting) => language.t("greeting"),
                 Some(Subpage::Weather) => language.t("weather"),
-                Some(Subpage::Shortcuts) => language.t("shortcuts"),
                 Some(Subpage::ShortcutEdit { .. }) => language.t("invokeEndpoint"),
                 Some(Subpage::Clock) => language.t("clock"),
                 Some(Subpage::RemoteShortcut) => language.t("remoteShortcut"),
@@ -2936,9 +2940,9 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets, now: Offset
                 | Subpage::WeatherStyle
                 | Subpage::WeatherIcons
                 | Subpage::Attributions
-                | Subpage::Shortcuts
                 | Subpage::ShortcutEdit { .. }
                 | Subpage::Greeting
+                | Subpage::Lua(_)
                 | Subpage::Clock
                 | Subpage::WebAccess
                 | Subpage::GuestWifi
@@ -2952,9 +2956,9 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets, now: Offset
                 Subpage::WeatherStyle => weather_style_settings(out, state, assets),
                 Subpage::WeatherIcons => weather_icon_settings(out, state, assets),
                 Subpage::Attributions => attributions(out, state, assets),
-                Subpage::Shortcuts => shortcut_settings(out, state, assets),
                 Subpage::ShortcutEdit { draft, .. } => endpoint_settings(out, state, assets, draft),
                 Subpage::Greeting => greeting_settings(out, state, assets),
+                Subpage::Lua(id) => lua_settings(out, state, assets, *id),
                 Subpage::Clock => clock_settings(out, state, assets),
                 Subpage::WebAccess => web_access_settings(out, state, assets, now),
                 Subpage::GuestWifi => guest_wifi_settings(out, state, assets),
@@ -3106,9 +3110,9 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets, now: Offset
             | Subpage::WeatherStyle
             | Subpage::WeatherIcons
             | Subpage::Attributions
-            | Subpage::Shortcuts
             | Subpage::ShortcutEdit { .. }
             | Subpage::Greeting
+            | Subpage::Lua(_)
             | Subpage::Clock
             | Subpage::WebAccess
             | Subpage::GuestWifi
@@ -3308,19 +3312,18 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets, now: Offset
                 .min(520.);
             let cycle_label = language.t("wallpaperCycle");
             let gradient_label = language.t("wallpaperGradient");
-            let gradient_width = (assets.width(gradient_label, text(20.8, 550, -0.02))
-                + gradient_value_width(assets, language)
-                + 111.6)
+            let label_style = text(20.8, 550, -0.02);
+            let gradient =
+                assets.width(gradient_label, label_style) + gradient_value_width(assets, language);
+            let cycle =
+                assets.width(cycle_label, label_style) + rotation_value_width(assets, language);
+            // Share the remaining toolbar space after the upload button and two gaps.
+            let width = (gradient.max(cycle) + 111.6)
                 .ceil()
-                .min(360.);
-            let cycle_width = (assets.width(cycle_label, text(20.8, 550, -0.02))
-                + rotation_value_width(assets, language)
-                + 111.6)
-                .ceil()
-                .min(520.);
+                .min((1120. - upload_width - 40.) / 2.);
             Row::new(
                 Target::WallpaperCycle,
-                Rect::new(1760. - cycle_width, 164.8, cycle_width, 64.),
+                Rect::new(1760. - width, 164.8, width, 64.),
                 cycle_label,
             )
             .icon(Some(if state.preferences.wallpaper_cycle {
@@ -3336,12 +3339,7 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets, now: Offset
             .draw(out, state, assets);
             Row::new(
                 Target::WallpaperGradient,
-                Rect::new(
-                    1760. - cycle_width - 20. - gradient_width,
-                    164.8,
-                    gradient_width,
-                    64.,
-                ),
+                Rect::new(1760. - 2. * width - 20., 164.8, width, 64.),
                 gradient_label,
             )
             .icon(Some(if state.preferences.wallpaper_gradient {
@@ -3354,7 +3352,7 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets, now: Offset
             Row::new(
                 Target::UploadWallpaper,
                 Rect::new(
-                    1760. - cycle_width - 40. - gradient_width - upload_width,
+                    1760. - 2. * width - 40. - upload_width,
                     164.8,
                     upload_width,
                     64.,
@@ -3402,17 +3400,6 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets, now: Offset
         INPUTS_SECTION => inputs_settings(out, state, assets),
         WIDGETS_SECTION => {
             widget_grid(out, state, assets, None);
-            let shortcuts_width = (assets.width(language.t("shortcuts"), text(20.8, 550, -0.02))
-                + 88.)
-                .ceil()
-                .min(320.);
-            Row::new(
-                Target::Widget(2),
-                Rect::new(640., 164.8, shortcuts_width, 64.),
-                language.t("shortcuts"),
-            )
-            .icon(Some("sparkles"))
-            .draw(out, state, assets);
             let actions = [
                 (Target::WidgetReset, "resetWidgets", "refresh"),
                 (Target::WidgetAdd, "addWidget", "grid"),
@@ -3954,6 +3941,38 @@ fn market_settings(out: &mut Scene, state: &State, assets: &Assets, kind: HomeWi
     }
 }
 
+fn lua_settings(out: &mut Scene, state: &State, assets: &Assets, id: u32) {
+    let Some(w) = state.preferences.lua_widgets.get(&id) else {
+        return;
+    };
+    let l = state.preferences.language;
+    let mut y = 164.8 - state.scroll;
+    if w.manifest.sizes.len() > 1 {
+        let value = format!("{} × {}", w.manifest.width, w.manifest.height);
+        Row::setting(Target::LuaSize(id), y, l.t("widgetSize"))
+            .value(Some(&value))
+            .chevron(true)
+            .draw(out, state, assets);
+        y += 84.;
+    }
+    let settings = w.values();
+    for (i, field) in w.manifest.settings.iter().enumerate() {
+        let value = if state.text_input_active() && state.keyboard_field == TextField::Lua(id, i) {
+            state.editing_display()
+        } else if let Some(on) = field.value(&settings).as_bool() {
+            l.t(if on { "stateOn" } else { "stateOff" }).to_owned()
+        } else {
+            w.value_text(i)
+        };
+        let (value, _) = assets.fit_line(&value, text(18.4, 450, 0.), 170., 18.4);
+        Row::setting(Target::LuaField(id, i), y, &field.label)
+            .value(Some(&value))
+            .chevron(field.editable())
+            .draw(out, state, assets);
+        y += 84.;
+    }
+}
+
 fn greeting_settings(out: &mut Scene, state: &State, assets: &Assets) {
     let language = state.preferences.language;
     let editing = state.text_input_active() && state.keyboard_field == TextField::GreetingName;
@@ -4222,64 +4241,21 @@ fn endpoint_settings(
         .chevron(index < 4)
         .draw(out, state, assets);
     }
-}
-
-fn shortcut_settings(out: &mut Scene, state: &State, assets: &Assets) {
-    let language = state.preferences.language;
-    let tiles = &state.preferences.custom_tiles;
-    for (index, tile) in tiles.iter().enumerate() {
-        let description = format!("{} · {}", tile.method.label(), shorten(&tile.url));
-        let y = 248.8 + index as f32 * 102.7 - state.scroll;
-        Row::new(
-            Target::Tile(tile.id.clone()),
-            Rect::new(640., y, 1120., 90.7),
-            &tile.title,
-        )
-        .icon(Some(tile.icon()))
-        .description(Some(&description))
-        .draw(out, state, assets);
-    }
-    if tiles.is_empty() {
-        let rect = Rect::new(640., 248.8 - state.scroll, 1120., 220.);
-        settings_surface(out, rect, 20.);
-        out.icon(
-            assets,
-            "sparkles",
-            Rect::new(rect.x + (rect.w - 32.) / 2., rect.y + 28., 32., 32.),
-            c(0xeeeeee, 0.73),
-        );
-        out.text(
-            language.t("noTiles"),
-            Rect::new(rect.x + 32., rect.y + 80., rect.w - 64., 34.),
-            text(24., 550, -0.02).leading(1.4),
-            WHITE,
-            true,
-        );
-        out.text(
-            language.t("addFirstShortcutHint"),
-            Rect::new(rect.x + 80., rect.y + 130., rect.w - 160., 56.),
-            text(18.4, 400, 0.).leading(1.5),
-            c(0xf5f5f5, 0.73),
-            true,
-        );
-    }
     Row::setting(
         Target::TileEditor,
-        164.8 - state.scroll,
-        language.t("configure"),
+        164.8 + 5. * 84. - state.scroll,
+        lang.t("editTilesElsewhere"),
     )
     .icon(Some("settings"))
     .draw(out, state, assets);
-}
-
-/// URLs have no break opportunities, so long ones are cut to a single line.
-fn shorten(text: &str) -> String {
-    const MAX: usize = 96;
-    let count = text.chars().count();
-    if count <= MAX {
-        text.into()
-    } else {
-        format!("{}…", text.chars().take(MAX - 1).collect::<String>())
+    if let Some(saved) = state.preferences.custom_tile(&draft.id) {
+        Row::setting(
+            Target::Tile(saved.id.clone()),
+            164.8 + 6. * 84. - state.scroll,
+            &format!("{} / {}", lang.t("testShortcut"), lang.t("removeTile")),
+        )
+        .chevron(true)
+        .draw(out, state, assets);
     }
 }
 
@@ -4492,7 +4468,7 @@ fn widget_menu(out: &mut Scene, state: &State, assets: &Assets, cell: usize, cat
             actions.push((Target::WidgetPage(offset + PAGE), "", "right"));
         }
     } else if let Some(widget) = widget {
-        if !matches!(widget, HomeWidget::Lua(_)) {
+        if crate::widgets::configurable(&state.preferences, widget) {
             actions.push((Target::ConfigureWidget(widget), "configure", "settings"));
         }
         actions.push((Target::MoveWidget(widget), "move", "left"));
@@ -5002,6 +4978,12 @@ fn keyboard(out: &mut Scene, state: &State, assets: &Assets) {
     out.border(panel, 27.2, 1., c(0xffffff, 0.12));
     out.text(
         match state.keyboard_field {
+            TextField::Lua(id, i) => state
+                .preferences
+                .lua_widgets
+                .get(&id)
+                .and_then(|w| w.manifest.settings.get(i))
+                .map_or(language.t("luaWidgets"), |f| f.label.as_str()),
             TextField::Location => language.t("cityPostcode"),
             TextField::InputName => language.t("inputName"),
             TextField::GreetingName => language.t("name"),
@@ -5471,7 +5453,7 @@ mod tests {
     }
 
     #[test]
-    fn auto_rotation_keeps_a_compact_gap_and_right_aligned_state() {
+    fn auto_rotation_matches_gradient_width_and_keeps_right_aligned_state() {
         let assets = assets();
         let mut state = State::new(Preferences::default());
         state.open(2);
@@ -5513,8 +5495,13 @@ mod tests {
                 .unwrap();
             assert!(style.align_right);
             assert!((button.x + button.w - value.x - value.w - 24.2).abs() < 0.001);
-            assert!((24. ..25.).contains(&(value.x - title.x - label_width)));
-            assert!(button.w < 320.);
+            assert!(value.x - title.x - label_width >= 24.);
+            let gradient = scene
+                .controls
+                .iter()
+                .find(|c| c.target == Target::WallpaperGradient)
+                .unwrap();
+            assert_eq!(button.w, gradient.rect.w);
         }
     }
 
@@ -5872,12 +5859,22 @@ fn pin_prompt(out: &mut Scene, _state: &State, _assets: &Assets, digits: &[u8; 4
     let digit_style = text(56., 600, -0.02);
     let digit_height = digit_style.size * digit_style.line_height;
     for (index, digit) in digits.iter().enumerate() {
-        let rect = Rect::new(panel.x + 52. + index as f32 * 120., panel.y + 112., 96., 128.);
+        let rect = Rect::new(
+            panel.x + 52. + index as f32 * 120.,
+            panel.y + 112.,
+            96.,
+            128.,
+        );
         let focused = index == cursor;
         out.shape(rect, 18., c(0xffffff, if focused { 0.96 } else { 0.10 }));
         out.text(
             &digit.to_string(),
-            Rect::new(rect.x, rect.y + (rect.h - digit_height) / 2., rect.w, digit_height),
+            Rect::new(
+                rect.x,
+                rect.y + (rect.h - digit_height) / 2.,
+                rect.w,
+                digit_height,
+            ),
             digit_style,
             if focused { c(0x242424, 1.) } else { WHITE },
             true,

@@ -54,6 +54,7 @@ enum Data {
     },
     Weather {
         config: WeatherWidgetSettings,
+        details: Option<Arc<Value>>,
         reading: Option<weather::Reading>,
         loading: bool,
         failed: bool,
@@ -111,6 +112,15 @@ pub fn subscribed(prefs: &crate::model::Preferences, widget: HomeWidget) -> bool
         .any(|w| w.enabled && w.source.url.is_empty() && binding(&w.manifest) == Some(widget))
 }
 
+pub fn extended(prefs: &crate::model::Preferences, widget: HomeWidget) -> bool {
+    prefs.lua_widgets.values().any(|w| {
+        w.enabled
+            && w.manifest.forecast
+            && w.source.url.is_empty()
+            && binding(&w.manifest) == Some(widget)
+    })
+}
+
 pub fn valid_binding(prefs: &crate::model::Preferences, manifest: &Manifest) -> bool {
     match binding(manifest) {
         Some(HomeWidget::ExtraWeather(i)) => usize::from(i) < prefs.extra_weather.len(),
@@ -131,8 +141,22 @@ impl Snapshot {
     }
 
     pub fn for_script(state: &State, manifest: &Manifest) -> Option<Self> {
-        valid_binding(&state.preferences, manifest)
-            .then(|| Self::capture(state, binding(manifest), None))
+        if !valid_binding(&state.preferences, manifest) {
+            return None;
+        }
+        let widget = binding(manifest);
+        let mut snapshot = Self::capture(state, widget, None);
+        if manifest.forecast
+            && let Some(widget) = widget
+            && let Data::Weather {
+                details,
+                reading: Some(_),
+                ..
+            } = &mut snapshot.data
+        {
+            *details = state.widget_weather(widget).details.clone();
+        }
+        Some(snapshot)
     }
 
     fn capture(state: &State, widget: Option<HomeWidget>, preview: Option<WeatherStyle>) -> Self {
@@ -177,6 +201,7 @@ impl Snapshot {
                     });
                 }
                 Data::Weather {
+                    details: None,
                     config,
                     reading,
                     loading: service.loading,
@@ -212,6 +237,16 @@ impl Snapshot {
         now: OffsetDateTime,
         feed: Option<&Value>,
     ) -> Result<(Manifest, Vec<Line>), String> {
+        self.render_with_feeds(source, now, feed, &json!({}))
+    }
+
+    pub fn render_with_feeds(
+        &self,
+        source: &Source,
+        now: OffsetDateTime,
+        feed: Option<&Value>,
+        feeds: &Value,
+    ) -> Result<(Manifest, Vec<Line>), String> {
         let l = self.language;
         let mut data = match &self.data {
             Data::None => Value::Null,
@@ -220,6 +255,7 @@ impl Snapshot {
             }
             Data::Weather {
                 config,
+                details,
                 reading,
                 loading,
                 failed,
@@ -228,6 +264,13 @@ impl Snapshot {
                     "icons":config.visible_icon_style(),"loading":loading,"failed":failed});
                 if let Some(place) = &config.location {
                     result["location"] = json!(place.name);
+                    result["latitude"] = json!(place.latitude);
+                    result["longitude"] = json!(place.longitude);
+                }
+                if feed.is_none()
+                    && let Some(details) = details
+                {
+                    result["forecast"] = (**details).clone();
                 }
                 let current = if let Some(raw) = feed {
                     if raw.get("current").is_some() {
@@ -300,7 +343,8 @@ impl Snapshot {
         ] {
             labels[key] = json!(l.t(key));
         }
-        let context = json!({"labels":labels,"date":self.date_format.format(l,now),"fahrenheit":self.fahrenheit});
+        let context = json!({"labels":labels,"date":self.date_format.format(l,now),"fahrenheit":self.fahrenheit,
+            "language":l.code(),"feeds":feeds});
         source.run_with(&clock(now), &data, &context)
     }
 }
